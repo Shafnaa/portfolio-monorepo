@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.agent import build_graph
 from app.config import load_settings
+from app.blogs import router as blogs_router
 
 _graph = None
 
@@ -32,6 +33,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Portfolio API", lifespan=lifespan)
+app.include_router(blogs_router, prefix="/api/v1")
 
 app.add_middleware(
     CORSMiddleware,
