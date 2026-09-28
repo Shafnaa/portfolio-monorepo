@@ -17,11 +17,29 @@
 - `app/services/`: blog caching/lookup and chat graph invocation/stream processing.
 - `app/integrations/`: external SDK access and data mapping (Notion).
 - `app/agents/`: portfolio graph construction and agent logic.
+- `app/utils/pagination.py`: pure helpers for collection slicing and page metadata.
 - `tests/`: backend unit and HTTP regression tests.
 
 Blog requests flow through router -> service -> Notion integration. Chat requests
 flow through router -> service -> agent graph. Keep HTTP response formatting in
 routers and shared instance ownership in `dependencies.py`.
+
+## Pagination
+
+- `schemas/pagination.py` defines `PaginationParams` and `PaginatedResponse[T]`.
+- Use `utils.pagination.paginate_sequence()` for a complete ordered collection;
+  use `build_page()` for already-paginated database results and their matching total.
+- `GET /api/v1/blogs?page=1&items_per_page=10` returns `items`, `total`, `page`,
+  `items_per_page`, `total_pages`, `has_next`, and `has_previous`. Consumers must
+  read `response.items` instead of treating the response as an array.
+- Pages start at 1; page size defaults to 10 and is limited to 1–100. Invalid
+  parameters return HTTP 422. Out-of-range pages return HTTP 200 with empty items.
+- Empty collections have zero total pages and both navigation flags false.
+- Blogs sort by `sort_order` ascending (unset values last), then `id` ascending.
+- Notion cursor pagination is internal: fetch the complete collection before
+  updating the 10-minute cache. Page requests share this cached collection; new
+  Notion edits appear after cache expiry or a backend restart.
+- The detail endpoint still returns one post; it can look up any cached result.
 
 ## Chat History
 
