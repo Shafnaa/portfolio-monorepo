@@ -1,6 +1,6 @@
 from typing import Annotated, List, Optional, Union, Dict, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class TextContent(BaseModel):
@@ -24,6 +24,20 @@ class ChatMessage(BaseModel):
     content: Union[str, list[MessageContent]]
     name: Optional[str] = None
 
+
+def validate_history(messages: list[ChatMessage]) -> list[ChatMessage]:
+    if not messages or messages[-1].role != "user":
+        raise ValueError("Chat history must end with a user message")
+    if any(message.role == "tool" for message in messages):
+        raise ValueError("Tool messages are not supported by this portfolio chat API")
+    content = messages[-1].content
+    question = content if isinstance(content, str) else "".join(
+        part.text for part in content if isinstance(part, TextContent)
+    )
+    if not question.strip():
+        raise ValueError("The last user message must contain text")
+    return messages
+
 class ChatCompletionRequest(BaseModel):
     model: str
     messages: List[ChatMessage]
@@ -37,6 +51,11 @@ class ChatCompletionRequest(BaseModel):
     frequency_penalty: Optional[float] = 0
     logit_bias: Optional[Dict[str, float]] = None
     user: Optional[str] = None
+
+    @field_validator("messages")
+    @classmethod
+    def validate_messages(cls, messages: list[ChatMessage]) -> list[ChatMessage]:
+        return validate_history(messages)
 
 class CompletionRequest(BaseModel):
     model: str

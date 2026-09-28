@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi.testclient import TestClient
+from langchain_core.messages import HumanMessage
 
 with patch("app.env.get_settings", return_value=SimpleNamespace(
     cors_allow_origins=("https://test.example",),
@@ -41,7 +42,20 @@ class ChatRouterTests(unittest.TestCase):
         self.assertEqual(body["object"], "chat.completion")
         self.assertEqual(body["model"], "test-model")
         self.assertEqual(body["choices"][0]["message"]["content"], "Hi")
-        get_graph.return_value.ainvoke.assert_awaited_once_with({"question": "Hello"})
+        get_graph.return_value.ainvoke.assert_awaited_once_with({"messages": [HumanMessage(content="Hello")]})
+
+    def test_invalid_history_returns_422_in_both_modes(self):
+        for messages in ([], [{"role": "assistant", "content": "Hi"}],
+                         [{"role": "user", "content": " "}],
+                         [{"role": "user", "content": [{"type": "image_url", "image_url": {
+                             "url": "https://example.com/image.png"}}]}],
+                         [{"role": "tool", "content": "result"}, {"role": "user", "content": "Hi"}]):
+            for stream in (False, True):
+                with self.subTest(messages=messages, stream=stream):
+                    response = self.client.post("/api/v1/chat/completions", json={
+                        **self.payload, "messages": messages, "stream": stream,
+                    })
+                    self.assertEqual(response.status_code, 422)
 
     @patch("app.services.chat.get_graph")
     def test_stream_filters_other_nodes_and_finishes(self, get_graph):

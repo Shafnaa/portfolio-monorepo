@@ -1,20 +1,27 @@
 from typing import List, Union
 
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+
 from app.dependencies import get_graph
-from app.schemas.chat import ChatMessage
+from app.schemas.chat import ChatMessage, validate_history
+
+
+def _messages(prompt: Union[str, List[ChatMessage]]) -> list[BaseMessage]:
+    history = [ChatMessage(role="user", content=prompt)] if isinstance(prompt, str) else prompt
+    validate_history(history)
+    message_types = {"user": HumanMessage, "assistant": AIMessage, "system": SystemMessage}
+    return [
+        message_types[message.role](**message.model_dump(exclude={"role"}, exclude_none=True))
+        for message in history
+    ]
 
 
 async def call_llm_api(prompt: Union[str, List[ChatMessage]], **kwargs) -> str:
     """
     Call the LangGraph agent non-streaming.
     """
-    last_msg = prompt if isinstance(prompt, str) else prompt[-1].content
-    if isinstance(last_msg, list):
-        question = "".join(part.text for part in last_msg if getattr(part, "type", "") == "text")
-    else:
-        question = last_msg
-
-    state = await get_graph().ainvoke({"question": question})
+    messages = _messages(prompt)
+    state = await get_graph().ainvoke({"messages": messages})
 
     return state["final_answer"]
 
@@ -22,18 +29,14 @@ async def stream_llm_api(prompt: Union[str, List[ChatMessage]], **kwargs):
     """
     Stream only the saujana_node response token by token using LangGraph astream_events.
     """
-    last_msg = prompt if isinstance(prompt, str) else prompt[-1].content
-    if isinstance(last_msg, list):
-        question = "".join(part.text for part in last_msg if getattr(part, "type", "") == "text")
-    else:
-        question = last_msg
+    messages = _messages(prompt)
 
     graph = get_graph()
 
     streamed_any = False
     final_fallback_answer = None
 
-    async for event in graph.astream_events({"question": question}, version="v2"):
+    async for event in graph.astream_events({"messages": messages}, version="v2"):
         event_name = event.get("event")
         node_name = event.get("metadata", {}).get("langgraph_node")
 
