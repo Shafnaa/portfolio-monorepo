@@ -1,4 +1,5 @@
 import unittest
+import json
 from unittest.mock import patch
 
 import httpx
@@ -66,6 +67,38 @@ class NotionServiceTests(unittest.TestCase):
 
 
 class NotionSDKTests(unittest.TestCase):
+    def test_query_follows_cursors_before_returning_posts(self):
+        queries = []
+
+        def handler(request):
+            if request.method == "GET":
+                return httpx.Response(200, json={"data_sources": [{"id": "source"}]})
+            query = json.loads(request.content)
+            queries.append(query)
+            second = query.get("start_cursor") == "next"
+            return httpx.Response(200, json={
+                "results": [{"id": "second" if second else "first", "properties": {
+                    "Title": {"title": [{"plain_text": "Post"}]},
+                    "URL": {"url": "https://example.com"},
+                }}], "has_more": not second, "next_cursor": None if second else "next",
+            })
+
+        posts = self.service(handler).fetch_curated_posts()
+        self.assertEqual([post["id"] for post in posts], ["first", "second"])
+        self.assertEqual(queries, [{}, {"start_cursor": "next"}])
+
+    def test_later_page_failure_does_not_return_partial_collection(self):
+        def handler(request):
+            if request.method == "GET":
+                return httpx.Response(200, json={"data_sources": [{"id": "source"}]})
+            if "start_cursor" in json.loads(request.content):
+                return httpx.Response(400, json={"object": "error", "status": 400,
+                    "code": "validation_error", "message": "Invalid cursor"})
+            return httpx.Response(200, json={"results": [], "has_more": True, "next_cursor": "next"})
+
+        with self.assertRaisesRegex(RuntimeError, "validation_error"):
+            self.service(handler).fetch_curated_posts()
+
     def service(self, handler):
         client = Client(auth="test-token", client=httpx.Client(transport=httpx.MockTransport(handler)))
         self.addCleanup(client.close)

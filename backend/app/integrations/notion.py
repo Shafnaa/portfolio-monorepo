@@ -25,7 +25,17 @@ class NotionService:
                     f"Notion database '{self.database_id}' has multiple data sources; "
                     "the curated-post integration requires a single-source database"
                 )
-            response = self.client.data_sources.query(data_source_id=sources[0]["id"])
+            pages = []
+            query = {"data_source_id": sources[0]["id"]}
+            while True:
+                response = self.client.data_sources.query(**query)
+                pages.extend(response.get("results", []))
+                if not response.get("has_more", False):
+                    break
+                cursor = response.get("next_cursor")
+                if not cursor or cursor == query.get("start_cursor"):
+                    raise RuntimeError("Notion returned an invalid pagination cursor")
+                query["start_cursor"] = cursor
         except APIResponseError as exc:
             if exc.code == "object_not_found":
                 raise RuntimeError(
@@ -33,11 +43,11 @@ class NotionService:
                     "and share the database with the integration's connection."
                 ) from exc
             raise RuntimeError(
-                f"Unable to query Notion database '{self.database_id}': {exc.code}"
+                f"Unable to query Notion database '{self.database_id}': {exc.code.value}"
             ) from exc
 
         posts = []
-        for page in response.get("results", []):
+        for page in pages:
             try:
                 post = self._map_page(page)
             except (AttributeError, TypeError, ValueError) as exc:
