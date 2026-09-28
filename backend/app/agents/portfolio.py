@@ -1,4 +1,3 @@
-import os
 import json
 from uuid import uuid4
 from typing import Optional, TypedDict
@@ -9,6 +8,9 @@ from langchain_openai import OpenAIEmbeddings
 from langchain_postgres import PGVector
 from langgraph.graph import StateGraph, END
 from pydantic import BaseModel, Field
+from sqlalchemy import URL
+
+from app.env import PortfolioSettings
 
 
 class Gatekeeper(BaseModel):
@@ -28,28 +30,28 @@ class PortfolioState(TypedDict):
     final_answer: str
 
 
-def build_graph():
-    OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL")
-    OPENAI_SMALL_MODEL = os.getenv("OPENAI_SMALL_MODEL")
-    OPENAI_LARGE_MODEL = os.getenv("OPENAI_LARGE_MODEL")
-    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-    OPENAI_EMBEDDINGS_MODEL = os.getenv("OPENAI_EMBEDDINGS_MODEL")
-    DB_HOST = os.getenv("DB_HOST", "localhost")
-    DB_PORT = os.getenv("DB_PORT", "5432")
-    DB_NAME = os.getenv("DB_NAME")
-    DB_USER = os.getenv("DB_USER")
-    DB_PASSWORD = os.getenv("DB_PASSWORD")
-    DB_SSLMODE = os.getenv("DB_SSLMODE")
-    DB_CHANNEL_BINDING = os.getenv("DB_CHANNEL_BINDING")
-
+def build_graph(settings: PortfolioSettings):
     embeddings = OpenAIEmbeddings(
-        model=OPENAI_EMBEDDINGS_MODEL,
-        base_url=OPENAI_BASE_URL,
-        api_key=OPENAI_API_KEY,
+        model=settings.openai_embeddings_model,
+        base_url=settings.openai_base_url,
+        api_key=settings.openai_api_key,
         check_embedding_ctx_length=False,
     )
 
-    connection = f"postgresql+psycopg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?sslmode={DB_SSLMODE}&channel_binding={DB_CHANNEL_BINDING}"
+    connection = URL.create(
+        "postgresql+psycopg",
+        username=settings.db_user,
+        password=settings.db_password,
+        host=settings.db_host,
+        port=settings.db_port,
+        database=settings.db_name,
+        query={
+            key: value for key, value in {
+                "sslmode": settings.db_sslmode,
+                "channel_binding": settings.db_channel_binding,
+            }.items() if value is not None
+        },
+    ).render_as_string(hide_password=False)
     vector_store = PGVector(
         embeddings=embeddings,
         collection_name="my_docs",
@@ -58,16 +60,16 @@ def build_graph():
     )
 
     small_llm = ChatOpenAI(
-        model=OPENAI_SMALL_MODEL,
-        api_key=OPENAI_API_KEY,
-        base_url=OPENAI_BASE_URL,
+        model=settings.openai_small_model,
+        api_key=settings.openai_api_key,
+        base_url=settings.openai_base_url,
         temperature=0.5,
     )
 
     large_llm = ChatOpenAI(
-        model=OPENAI_LARGE_MODEL,
-        api_key=OPENAI_API_KEY,
-        base_url=OPENAI_BASE_URL,
+        model=settings.openai_large_model,
+        api_key=settings.openai_api_key,
+        base_url=settings.openai_base_url,
         temperature=0.5,
     )
 

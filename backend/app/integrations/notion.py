@@ -3,7 +3,6 @@ from typing import Any
 
 from notion_client import Client
 
-from app.config import load_settings
 
 
 logger = logging.getLogger(__name__)
@@ -15,11 +14,6 @@ class NotionService:
     def __init__(self, api_token: str, database_id: str):
         self.database_id = database_id
         self.client = Client(auth=api_token)
-
-    @classmethod
-    def from_settings(cls) -> "NotionService":
-        settings = load_settings()
-        return cls(settings.notion_api_token, settings.notion_database_id)
 
     def fetch_curated_posts(self) -> list[dict[str, str | None]]:
         try:

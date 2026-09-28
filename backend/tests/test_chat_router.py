@@ -5,7 +5,10 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+with patch("app.env.get_settings", return_value=SimpleNamespace(
+    cors_allow_origins=("https://test.example",),
+)):
+    from app.main import app
 
 
 class ChatRouterTests(unittest.TestCase):
@@ -21,6 +24,13 @@ class ChatRouterTests(unittest.TestCase):
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
+
+    def test_cors_uses_central_settings(self):
+        response = self.client.options("/api/v1/chat/completions", headers={
+            "Origin": "https://test.example", "Access-Control-Request-Method": "POST",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["access-control-allow-origin"], "https://test.example")
 
     @patch("app.services.chat.get_graph")
     def test_chat_response(self, get_graph):
