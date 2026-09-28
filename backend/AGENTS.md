@@ -5,7 +5,23 @@
 - This directory contains the FastAPI backend for the portfolio application.
 - The project requires Python 3.12.
 - The FastAPI application is defined in `app/main.py`.
-- LangGraph and retrieval/LLM logic is defined in `app/agent.py`.
+- LangGraph and retrieval/LLM logic is defined in `app/agents/portfolio.py`.
+
+## Application Layout
+
+- `app/main.py`: application assembly, middleware, lifespan, and router registration.
+- `app/config.py`: environment settings; keep path-relative configuration loading here.
+- `app/dependencies.py`: shared blog service and graph providers.
+- `app/routers/`: HTTP handlers, status codes, and chat SSE formatting.
+- `app/schemas/`: public API request and response models.
+- `app/services/`: blog caching/lookup and chat graph invocation/stream processing.
+- `app/integrations/`: external SDK access and data mapping (Notion).
+- `app/agents/`: portfolio graph construction and agent logic.
+- `tests/`: backend unit and HTTP regression tests.
+
+Blog requests flow through router -> service -> Notion integration. Chat requests
+flow through router -> service -> agent graph. Keep HTTP response formatting in
+routers and shared instance ownership in `dependencies.py`.
 
 ## Environment
 
@@ -43,12 +59,13 @@
 
 - Keep backend changes scoped to `backend/` unless the task explicitly requires cross-area changes.
 - Preserve the FastAPI application entry point: `app.main:app`.
-- Treat changes to `app/agent.py` as changes to the LLM and LangGraph flow.
+- Treat changes to `app/agents/portfolio.py` as changes to the LLM and LangGraph flow.
 - Load configuration through environment variables; do not hardcode credentials, API keys, or database settings.
 
 ## Verification
 
 - Activate `backend/.venv` before verification.
+- Run tests with `.venv/bin/python -m unittest discover -s tests -v` after activation.
 - Confirm the application imports and starts successfully with Uvicorn.
 - Check the health endpoint, for example:
 
