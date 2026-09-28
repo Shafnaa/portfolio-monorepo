@@ -23,6 +23,22 @@ Blog requests flow through router -> service -> Notion integration. Chat request
 flow through router -> service -> agent graph. Keep HTTP response formatting in
 routers and shared instance ownership in `dependencies.py`.
 
+## Chat History
+
+- Both chat response modes pass the complete request history as LangChain messages
+  into the portfolio graph. Clients send the full conversation with each request.
+- History must end with a user message containing text. Empty histories, blank or
+  image-only final messages, and unsupported tool messages return HTTP 422 before
+  streaming starts. Tool-call metadata is not supported by the current API schema.
+- The gatekeeper derives `question` from the final user message and uses earlier
+  turns to produce a standalone retrieval `query` when needed.
+- Saujana receives the system prompt plus the full history, replacing only the
+  final message's text with the refined query (or original question). Image blocks
+  and message metadata are preserved, and input history is not mutated.
+- Persona/background belongs in the system prompt, not a synthetic assistant turn.
+- Relevant conversation without a retrieval query can use persona and history;
+  attempted retrieval with no results retains the insufficient-context fallback.
+
 ## Environment
 
 - Always use the backend virtual environment at `backend/.venv`.
