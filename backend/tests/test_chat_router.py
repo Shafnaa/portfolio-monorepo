@@ -22,7 +22,7 @@ class ChatRouterTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
-    @patch("app.main.get_graph")
+    @patch("app.services.chat.get_graph")
     def test_chat_response(self, get_graph):
         get_graph.return_value.ainvoke = AsyncMock(return_value={"final_answer": "Hi"})
         response = self.client.post("/api/v1/chat/completions", json=self.payload)
@@ -33,7 +33,7 @@ class ChatRouterTests(unittest.TestCase):
         self.assertEqual(body["choices"][0]["message"]["content"], "Hi")
         get_graph.return_value.ainvoke.assert_awaited_once_with({"question": "Hello"})
 
-    @patch("app.main.get_graph")
+    @patch("app.services.chat.get_graph")
     def test_stream_filters_other_nodes_and_finishes(self, get_graph):
         async def events(*args, **kwargs):
             for node, text in [("gatekeeper", "hidden"), ("saujana", "Hi")]:
@@ -49,7 +49,7 @@ class ChatRouterTests(unittest.TestCase):
         self.assertEqual(json.loads(data[1])["choices"][0]["finish_reason"], "stop")
         self.assertEqual(data[2], "[DONE]")
 
-    @patch("app.main.get_graph")
+    @patch("app.services.chat.get_graph")
     def test_stream_uses_final_answer_when_no_tokens(self, get_graph):
         async def events(*args, **kwargs):
             yield {"event": "on_chain_end", "metadata": {"langgraph_node": "gatekeeper"},
