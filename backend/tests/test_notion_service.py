@@ -10,6 +10,58 @@ from app.integrations.notion import NotionService
 
 class NotionServiceTests(unittest.TestCase):
     @patch("app.integrations.notion.Client")
+    def test_fetch_curated_posts_maps_notion_uploaded_thumbnail_url(self, client_class):
+        client = client_class.return_value
+        client.databases.retrieve.return_value = {"data_sources": [{"id": "source"}]}
+        client.data_sources.query.return_value = {
+            "results": [{"properties": {
+                "Title": {"title": [{"plain_text": "My post"}]},
+                "URL": {"url": "https://example.com/post"},
+                "Thumbnail": {"type": "files", "files": [{
+                    "type": "file",
+                    "file": {"url": "https://notion-cdn.example/image.jpg", "expiry_time": "later"},
+                    "name": "image.jpg",
+                }]},
+            }}]
+        }
+
+        posts = NotionService(api_token="token", database_id="database").fetch_curated_posts()
+
+        self.assertEqual(posts[0]["thumbnail"], "https://notion-cdn.example/image.jpg")
+
+    @patch("app.integrations.notion.Client")
+    def test_fetch_curated_posts_maps_external_thumbnail_url(self, client_class):
+        client_class.return_value.databases.retrieve.return_value = {"data_sources": [{"id": "source"}]}
+        client_class.return_value.data_sources.query.return_value = {
+            "results": [{"properties": {
+                "Title": {"title": [{"plain_text": "My post"}]},
+                "URL": {"url": "https://example.com/post"},
+                "Thumbnail": {"files": [{
+                    "type": "external", "external": {"url": "https://images.example/image.jpg"},
+                }]},
+            }}]
+        }
+
+        posts = NotionService(api_token="token", database_id="database").fetch_curated_posts()
+
+        self.assertEqual(posts[0]["thumbnail"], "https://images.example/image.jpg")
+
+    @patch("app.integrations.notion.Client")
+    def test_fetch_curated_posts_returns_none_for_missing_thumbnail_file(self, client_class):
+        client_class.return_value.databases.retrieve.return_value = {"data_sources": [{"id": "source"}]}
+        client_class.return_value.data_sources.query.return_value = {
+            "results": [{"properties": {
+                "Title": {"title": [{"plain_text": "My post"}]},
+                "URL": {"url": "https://example.com/post"},
+                "Thumbnail": {"files": []},
+            }}]
+        }
+
+        posts = NotionService(api_token="token", database_id="database").fetch_curated_posts()
+
+        self.assertIsNone(posts[0]["thumbnail"])
+
+    @patch("app.integrations.notion.Client")
     def test_fetch_curated_posts_maps_notion_properties(self, client_class):
         client = client_class.return_value
         client.databases.retrieve.return_value = {"data_sources": [{"id": "source"}]}
@@ -20,7 +72,10 @@ class NotionServiceTests(unittest.TestCase):
                         "Title": {"title": [{"plain_text": "My post"}]},
                         "Description": {"rich_text": [{"plain_text": "A description"}]},
                         "URL": {"url": "https://example.com/post"},
-                        "Thumbnail": {"url": "https://example.com/image.jpg"},
+                        "Thumbnail": {"files": [{
+                            "type": "external",
+                            "external": {"url": "https://example.com/image.jpg"},
+                        }]},
                     }
                 }
             ]

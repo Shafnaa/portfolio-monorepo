@@ -63,7 +63,7 @@ class NotionService:
         title = NotionService._text_value(properties, "Title", "title")
         description = NotionService._text_value(properties, "Description", "rich_text")
         url = NotionService._url_value(properties, "URL")
-        thumbnail = NotionService._url_value(properties, "Thumbnail")
+        thumbnail = NotionService._file_url_value(properties, "Thumbnail")
 
         if not title or not url:
             raise ValueError("post requires a title and URL")
@@ -91,6 +91,23 @@ class NotionService:
         value = properties.get(name, {}).get("url")
         if value is not None and not isinstance(value, str):
             raise ValueError(f"{name} must be a URL string")
+        return value
+
+    @staticmethod
+    def _file_url_value(properties: dict[str, Any], name: str) -> str | None:
+        files = properties.get(name, {}).get("files", [])
+        if not isinstance(files, list):
+            raise ValueError(f"{name} must be a list of files")
+        if not files:
+            return None
+
+        file = files[0]
+        file_type = file.get("type")
+        if file_type not in ("file", "external"):
+            return None
+        value = file.get(file_type, {}).get("url")
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"{name} file URL must be a string")
         return value
 
     @staticmethod
