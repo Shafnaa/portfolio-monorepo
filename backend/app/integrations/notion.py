@@ -2,8 +2,7 @@ import logging
 from typing import Any
 
 from notion_client import Client
-
-
+from notion_client.errors import APIResponseError
 
 logger = logging.getLogger(__name__)
 
@@ -17,10 +16,24 @@ class NotionService:
 
     def fetch_curated_posts(self) -> list[dict[str, str | None]]:
         try:
-            response = self.client.databases.query(database_id=self.database_id)
-        except Exception as exc:
+            database = self.client.databases.retrieve(database_id=self.database_id)
+            sources = database.get("data_sources", [])
+            if not sources:
+                raise RuntimeError(f"Notion database '{self.database_id}' has no accessible data source")
+            if len(sources) > 1:
+                raise RuntimeError(
+                    f"Notion database '{self.database_id}' has multiple data sources; "
+                    "the curated-post integration requires a single-source database"
+                )
+            response = self.client.data_sources.query(data_source_id=sources[0]["id"])
+        except APIResponseError as exc:
+            if exc.code == "object_not_found":
+                raise RuntimeError(
+                    "Notion database or data source not found. Check NOTION_DATABASE_ID "
+                    "and share the database with the integration's connection."
+                ) from exc
             raise RuntimeError(
-                f"Unable to query Notion database '{self.database_id}'"
+                f"Unable to query Notion database '{self.database_id}': {exc.code}"
             ) from exc
 
         posts = []
