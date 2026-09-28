@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock
 
-from app.blog_service import BlogService
+from app.services.blogs import BlogService
 
 
 class BlogServiceTests(unittest.TestCase):

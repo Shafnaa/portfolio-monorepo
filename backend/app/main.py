@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.agent import build_graph
 from app.config import load_settings
-from app.blogs import router as blogs_router
+from app.routers.blogs import router as blogs_router
 
 _graph = None
 

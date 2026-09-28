@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.blogs import router
+from app.routers.blogs import router
 
 
 class BlogsRouterTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class BlogsRouterTests(unittest.TestCase):
         app = FastAPI()
         app.include_router(router, prefix="/api/v1")
 
-        with patch("app.blogs.get_blog_service", return_value=service):
+        with patch("app.routers.blogs.get_blog_service", return_value=service):
             response = TestClient(app).get("/api/v1/blogs")
 
         self.assertEqual(response.status_code, 200)
@@ -26,7 +26,7 @@ class BlogsRouterTests(unittest.TestCase):
         app = FastAPI()
         app.include_router(router, prefix="/api/v1")
 
-        with patch("app.blogs.get_blog_service", return_value=service):
+        with patch("app.routers.blogs.get_blog_service", return_value=service):
             response = TestClient(app).get("/api/v1/blogs/missing")
 
         self.assertEqual(response.status_code, 404)
