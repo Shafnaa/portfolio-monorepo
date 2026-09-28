@@ -1,6 +1,10 @@
 import time
 from typing import Any
 
+from app.schemas.blogs import FeaturedPost
+from app.schemas.pagination import PaginatedResponse, PaginationParams
+from app.utils.pagination import paginate_sequence
+
 
 class BlogService:
     """Application service for cached, normalized featured posts."""
@@ -19,3 +23,14 @@ class BlogService:
 
     def get_post(self, post_id: str) -> dict[str, Any] | None:
         return next((post for post in self.get_posts() if post.get("id") == post_id), None)
+
+    def list_posts(self, params: PaginationParams) -> PaginatedResponse[FeaturedPost]:
+        posts = sorted(
+            (FeaturedPost.model_validate(post) for post in self.get_posts()),
+            key=lambda post: (
+                post.sort_order is None,
+                post.sort_order if post.sort_order is not None else 0,
+                post.id or "",
+            ),
+        )
+        return paginate_sequence(posts, params)

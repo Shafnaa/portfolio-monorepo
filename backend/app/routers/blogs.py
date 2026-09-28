@@ -1,16 +1,17 @@
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from app.dependencies import get_blog_service
 from app.schemas.blogs import FeaturedPost
+from app.schemas.pagination import PaginatedResponse, PaginationParams
 
 
 router = APIRouter(tags=["blogs"])
 
 
-@router.get("/blogs", response_model=list[FeaturedPost])
-def list_blogs() -> list[dict[str, Any]]:
-    return get_blog_service().get_posts()
+@router.get("/blogs", response_model=PaginatedResponse[FeaturedPost])
+def list_blogs(params: Annotated[PaginationParams, Query()]) -> PaginatedResponse[FeaturedPost]:
+    return get_blog_service().list_posts(params)
 
 
 @router.get("/blogs/{post_id}", response_model=FeaturedPost)
