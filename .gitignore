@@ -1,6 +1,7 @@
 .env.*
 !.env.example
 .issues/
+.agents/
 .vscode/
 *.un~
 
