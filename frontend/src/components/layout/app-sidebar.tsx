@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router"
-import { FileTextIcon } from "lucide-react"
+import { FileTextIcon, HouseIcon } from "lucide-react"
 
 import {
   Sidebar,
@@ -19,6 +19,7 @@ import { AppSidebarHeader } from "./app-sidebar/app-sidebar-header"
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const isPostsActive = pathname === "/posts"
+  const isHomeActive = pathname === "/"
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -27,9 +28,18 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Content</SidebarGroupLabel>
+          <SidebarGroupLabel>Menu</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={isHomeActive}
+                  render={<Link to="/" />}
+                >
+                  <HouseIcon />
+                  <span>Home</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={isPostsActive}
