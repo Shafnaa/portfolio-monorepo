@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { PostCard } from "#/components/posts/post-card"
@@ -9,25 +9,36 @@ import type { FeaturedPost } from "#/lib/api/blogs"
 
 export const Route = createFileRoute("/posts")({ component: PostsPage })
 
+const PAGE_SIZE = 100
+
 type LoadStatus = "loading" | "success" | "error"
 
 function PostsPage() {
   const [posts, setPosts] = useState<FeaturedPost[]>([])
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [error, setError] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [hasNext, setHasNext] = useState(false)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const loadingMoreRef = useRef(false)
 
   useEffect(() => {
     let active = true
+    loadingMoreRef.current = false
 
     const load = async () => {
       setStatus("loading")
       setError(null)
+      setLoadMoreError(null)
 
       try {
-        const response = await listBlogs()
+        const response = await listBlogs({ page: 1, items_per_page: PAGE_SIZE })
         if (!active) return
         setPosts(response.items)
+        setPage(response.page)
+        setHasNext(response.has_next)
         setStatus("success")
       } catch (cause) {
         if (!active) return
@@ -42,6 +53,40 @@ function PostsPage() {
       active = false
     }
   }, [attempt])
+
+  const loadMore = useCallback(async () => {
+    if (loadingMoreRef.current || !hasNext) return
+
+    loadingMoreRef.current = true
+    setIsLoadingMore(true)
+    setLoadMoreError(null)
+
+    try {
+      const response = await listBlogs({
+        page: page + 1,
+        items_per_page: PAGE_SIZE,
+      })
+      setPosts((current) => {
+        const seen = new Set(current.map((post) => post.id ?? post.url))
+        const additions = response.items.filter((post) => {
+          const key = post.id ?? post.url
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+        return [...current, ...additions]
+      })
+      setPage(response.page)
+      setHasNext(response.has_next)
+    } catch (cause) {
+      setLoadMoreError(
+        cause instanceof Error ? cause.message : "Unable to load more posts.",
+      )
+    } finally {
+      loadingMoreRef.current = false
+      setIsLoadingMore(false)
+    }
+  }, [hasNext, page])
 
   return (
     <div className="flex flex-1 flex-col gap-6 p-6">
@@ -88,13 +133,37 @@ function PostsPage() {
         ) : null}
 
         {status === "success" && posts.length > 0 ? (
-          <ul className="grid list-none gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {posts.map((post, index) => (
-              <li key={post.id ?? `${post.url}-${index}`}>
-                <PostCard post={post} />
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-col gap-4">
+            <p role="status" className="sr-only">
+              {posts.length} posts shown
+            </p>
+            <ul className="grid list-none gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {posts.map((post, index) => (
+                <li key={post.id ?? `${post.url}-${index}`}>
+                  <PostCard post={post} />
+                </li>
+              ))}
+            </ul>
+
+            {loadMoreError ? (
+              <p role="alert" className="text-center text-sm text-destructive">
+                {loadMoreError}
+              </p>
+            ) : null}
+
+            {hasNext ? (
+              <div className="flex justify-center">
+                <Button
+                  variant="outline"
+                  onClick={() => void loadMore()}
+                  disabled={isLoadingMore}
+                  aria-busy={isLoadingMore}
+                >
+                  {isLoadingMore ? "Loading..." : "Load more"}
+                </Button>
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </section>
     </div>
